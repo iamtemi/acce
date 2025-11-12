@@ -82,6 +82,8 @@ def _analyze_edit_patterns(edits: list[models.ScriptEdit]) -> dict[str, any]:
     removed_phrases_counter: Counter[str] = Counter()
     added_phrases_counter: Counter[str] = Counter()
     total_edits_by_section: Counter[str] = Counter()
+    removal_events = 0
+    addition_events = 0
 
     for edit in edits:
         # Count edits by section
@@ -96,23 +98,27 @@ def _analyze_edit_patterns(edits: list[models.ScriptEdit]) -> dict[str, any]:
             for phrase in removed:
                 if len(phrase.strip()) > 5:  # Ignore very short phrases
                     removed_phrases_counter[phrase.strip()] += 1
+            if removed:
+                removal_events += 1
 
             for phrase in added:
                 if len(phrase.strip()) > 5:
                     added_phrases_counter[phrase.strip()] += 1
+            if added:
+                addition_events += 1
 
     # Find frequently removed phrases (appeared in >80% of edits with removals)
     total_removals = sum(removed_phrases_counter.values())
-    if total_removals > 0:
-        threshold = max(2, int(len(edits) * 0.8))  # At least 80% of edits
+    if total_removals > 0 and removal_events > 0:
+        threshold = max(2, int(removal_events * 0.8))  # At least 80% of removal events
         for phrase, count in removed_phrases_counter.most_common(20):
             if count >= threshold:
                 patterns["frequently_removed_phrases"].append(phrase)
 
     # Find frequently added phrases (appeared in >50% of edits with additions)
     total_additions = sum(added_phrases_counter.values())
-    if total_additions > 0:
-        threshold = max(1, int(len(edits) * 0.5))  # At least 50% of edits
+    if total_additions > 0 and addition_events > 0:
+        threshold = max(1, int(addition_events * 0.5))  # At least 50% of addition events
         for phrase, count in added_phrases_counter.most_common(20):
             if count >= threshold:
                 patterns["frequently_added_phrases"].append(phrase)

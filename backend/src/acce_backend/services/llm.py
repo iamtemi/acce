@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from loguru import logger
 from tenacity import (
@@ -160,6 +160,7 @@ class LLMClient:
         max_tokens: int | None = None,
         temperature: float | None = None,
         system_prompt: str | None = None,
+        schema_validator: Callable[[dict[str, Any]], None] | None = None,
     ) -> dict[str, Any]:
         """
         Generate JSON response using LLM.
@@ -177,22 +178,46 @@ class LLMClient:
             LLMError: If generation or parsing fails
         """
         json_prompt = f"{prompt}\n\nRespond with valid JSON only, no markdown formatting."
-        response = self.generate(json_prompt, max_tokens=max_tokens, temperature=temperature, system_prompt=system_prompt)
+        response = self.generate(
+            json_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            system_prompt=system_prompt,
+        )
+
+        clean_response = response.strip()
 
         # Try to extract JSON from markdown code blocks if present
-        if "```json" in response:
-            start = response.find("```json") + 7
-            end = response.find("```", start)
-            response = response[start:end].strip()
-        elif "```" in response:
-            start = response.find("```") + 3
-            end = response.find("```", start)
-            response = response[start:end].strip()
+        if "```json" in clean_response:
+            start = clean_response.find("```json") + 7
+            end = clean_response.find("```", start)
+            clean_response = (
+                clean_response[start:end].strip() if end != -1 else clean_response[start:].strip()
+            )
+        elif "```" in clean_response:
+            start = clean_response.find("```") + 3
+            end = clean_response.find("```", start)
+            clean_response = (
+                clean_response[start:end].strip() if end != -1 else clean_response[start:].strip()
+            )
 
         try:
             import json
 
-            return json.loads(response)
+            parsed = json.loads(clean_response)
         except json.JSONDecodeError as e:
-            logger.error("Failed to parse JSON response: {}", response[:200])
+            logger.error(
+                "Failed to parse JSON response: {} ... | prompt snippet: {} ...",
+                clean_response[:200],
+                json_prompt[:200],
+            )
             raise LLMError(f"Invalid JSON response: {e}") from e
+
+        if schema_validator is not None:
+            try:
+                schema_validator(parsed)
+            except Exception as exc:  # pragma: no cover - validator may raise custom error
+                logger.error("JSON schema validation failed: {}", exc)
+                raise LLMError(f"JSON schema validation failed: {exc}") from exc
+
+        return parsed

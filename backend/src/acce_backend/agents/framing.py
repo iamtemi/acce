@@ -31,10 +31,11 @@ class FramingAgent:
 
         # Generate frames using LLM
         frames = self._generate_frames(topic, research_notes, creator_niche)
+        selected_frame = frames[0] if frames else None
 
         payload = {
             "frames": frames,
-            "selected": frames[0]["title"] if frames else None,  # Auto-select top frame
+            "selected": selected_frame,
         }
 
         path = writer.path_for("frames.json")

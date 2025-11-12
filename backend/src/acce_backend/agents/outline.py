@@ -29,12 +29,30 @@ class OutlineAgent:
 
         frames_data = json.loads(frames_path.read_text())
         research_notes = research_path.read_text()
-        selected_frame = frames_data.get("selected") or frames_data.get("frames", [{}])[0]
+        frames = frames_data.get("frames", [])
+        selected_raw = frames_data.get("selected")
+
+        selected_frame: dict[str, str] | None
+        if isinstance(selected_raw, dict):
+            selected_frame = selected_raw
+        elif isinstance(selected_raw, str):
+            selected_frame = next((frame for frame in frames if frame.get("title") == selected_raw), None)
+        else:
+            selected_frame = None
+
+        if selected_frame is None and frames:
+            selected_frame = frames[0]
+        elif selected_frame is None:
+            selected_frame = {}
 
         topic = context.project["topic"]
         creator_profile = context.creator.get("profile", {})
 
-        logger.info("Generating outline for topic: {} with frame: {}", topic, selected_frame.get("title"))
+        logger.info(
+            "Generating outline for topic: {} with frame: {}",
+            topic,
+            selected_frame.get("title") if isinstance(selected_frame, dict) else "None",
+        )
 
         # Generate outline using LLM
         outline_markdown = self._generate_outline(topic, selected_frame, research_notes, creator_profile)

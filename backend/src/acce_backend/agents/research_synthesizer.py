@@ -91,7 +91,19 @@ Respond with JSON:
                 temperature=0.5,
                 system_prompt="You are a research analyst. Synthesize information accurately and group related facts.",
             )
-            return result.get("themes", [])
+            themes = result.get("themes", [])
+            if isinstance(themes, list):
+                for theme in themes:
+                    indices = theme.get("supporting_sources")
+                    if isinstance(indices, list):
+                        normalized: list[int] = []
+                        for idx in indices:
+                            if isinstance(idx, int):
+                                normalized_idx = idx - 1 if idx > 0 else idx
+                                if 0 <= normalized_idx < len(sources):
+                                    normalized.append(normalized_idx)
+                        theme["supporting_sources"] = normalized
+            return themes
         except Exception as e:
             logger.error("Failed to synthesize themes: {}", e)
             # Fallback: create basic themes from sources

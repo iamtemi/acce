@@ -25,7 +25,15 @@ def track_script_edit(project_id: UUID, artifacts_dir: Path, stage: str = "scrip
 
     # Find all versions of the script
     pattern = f"{stage}_v*.md"
-    script_files = sorted(artifacts_dir.glob(pattern))
+    files_with_versions: list[tuple[int, Path]] = []
+    for path in artifacts_dir.glob(pattern):
+        version = _extract_version(path.name)
+        if version is None:
+            logger.warning("Skipping script file with unrecognized version format: {}", path.name)
+            continue
+        files_with_versions.append((version, path))
+
+    script_files = [path for _, path in sorted(files_with_versions, key=lambda item: item[0])]
 
     if len(script_files) < 2:
         logger.info("Only {} version(s) found, no edits to track", len(script_files))
@@ -36,7 +44,7 @@ def track_script_edit(project_id: UUID, artifacts_dir: Path, stage: str = "scrip
         old_file = script_files[i - 1]
         new_file = script_files[i]
 
-        # Extract version numbers
+        # Extract version numbers (guaranteed by preprocessing, but double-check)
         old_version = _extract_version(old_file.name)
         new_version = _extract_version(new_file.name)
 

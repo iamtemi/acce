@@ -174,12 +174,20 @@ class ResearchCollectorAgent:
                 import re
 
                 urls = re.findall(r"https?://[^\s\)]+", content)
+                snippet_candidates = [
+                    segment.strip() for segment in content.split("\n\n") if segment.strip()
+                ]
                 for i, url in enumerate(urls[:count]):
+                    snippet = (
+                        snippet_candidates[i]
+                        if i < len(snippet_candidates)
+                        else (snippet_candidates[0] if snippet_candidates else "")
+                    )
                     sources.append(
                         {
                             "title": f"Source {i+1}",
                             "url": url,
-                            "summary": content[:300],
+                            "summary": snippet[:300],
                             "source_type": "web",
                             "collected_at": datetime.utcnow().isoformat(),
                             "cached": False,
